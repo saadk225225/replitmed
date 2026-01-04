@@ -1,4 +1,4 @@
-import { cases, rules, patients, type Case, type InsertCase, type Rule, type InsertRule, type CaseWithRule, type Patient, type InsertPatient } from "@shared/schema";
+import { cases, rules, patients, type Case, type InsertCase, type Rule, type InsertRule, type Patient, type InsertPatient, type CaseWithRule } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 
@@ -44,14 +44,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCases(): Promise<CaseWithRule[]> {
-    const result = await db.select().from(cases).innerJoin(rules, eq(cases.ruleId, rules.id));
-    return result.map(({ cases, rules }) => ({ ...cases, rule: rules }));
+    const result = await db.select().from(cases)
+      .innerJoin(rules, eq(cases.ruleId, rules.id))
+      .innerJoin(patients, eq(cases.patientId, patients.id));
+    return result.map(({ cases, rules, patients }) => ({ ...cases, rule: rules, patient: patients }));
   }
 
   async getCase(id: number): Promise<CaseWithRule | undefined> {
-    const result = await db.select().from(cases).innerJoin(rules, eq(cases.ruleId, rules.id)).where(eq(cases.id, id));
+    const result = await db.select().from(cases)
+      .innerJoin(rules, eq(cases.ruleId, rules.id))
+      .innerJoin(patients, eq(cases.patientId, patients.id))
+      .where(eq(cases.id, id));
     if (result.length === 0) return undefined;
-    return { ...result[0].cases, rule: result[0].rules };
+    return { ...result[0].cases, rule: result[0].rules, patient: result[0].patients };
   }
 
   async createRule(rule: InsertRule): Promise<Rule> {

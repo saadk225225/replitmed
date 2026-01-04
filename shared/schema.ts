@@ -11,17 +11,18 @@ export const rules = pgTable("rules", {
 
 export const patients = pgTable("patients", {
   id: serial("id").primaryKey(),
-  patientId: text("patient_id").notNull().unique(),
   name: text("name").notNull(),
-  dob: date("dob").notNull(),
+  dateOfBirth: date("date_of_birth").notNull(),
+  mrn: text("mrn").notNull().unique(),
   gender: text("gender").notNull(),
-  lastSeen: timestamp("last_seen").defaultNow(),
+  lastVisit: timestamp("last_visit"),
 });
 
 export const cases = pgTable("cases", {
   id: serial("id").primaryKey(),
   caseNumber: text("case_number").notNull(),
-  patientId: text("patient_id").notNull(),
+  patientId: text("patient_id").notNull(), // MRN or link
+  patientRecordId: integer("patient_record_id"), // Optional link to patients table
   ruleId: integer("rule_id").notNull(),
   status: text("status").notNull(), // open, escalated, in_progress, resolved
   severity: text("severity").notNull(), // critical, high, medium, low
@@ -36,10 +37,7 @@ export const rulesRelations = relations(rules, ({ many }) => ({
 }));
 
 export const patientsRelations = relations(patients, ({ many }) => ({
-  cases: many(cases, {
-    fields: [patients.patientId],
-    references: [cases.patientId],
-  }),
+  cases: many(cases),
 }));
 
 export const casesRelations = relations(cases, ({ one }) => ({
@@ -48,8 +46,8 @@ export const casesRelations = relations(cases, ({ one }) => ({
     references: [rules.id],
   }),
   patient: one(patients, {
-    fields: [cases.patientId],
-    references: [patients.patientId],
+    fields: [cases.patientRecordId],
+    references: [patients.id],
   }),
 }));
 
@@ -58,10 +56,8 @@ export const insertPatientSchema = createInsertSchema(patients).omit({ id: true 
 export const insertCaseSchema = createInsertSchema(cases).omit({ id: true });
 
 export type Rule = typeof rules.$inferSelect;
-export type InsertRule = z.infer<typeof insertRuleSchema>;
 export type Patient = typeof patients.$inferSelect;
-export type InsertPatient = z.infer<typeof insertPatientSchema>;
 export type Case = typeof cases.$inferSelect;
-export type InsertCase = z.infer<typeof insertCaseSchema>;
 
 export type CaseWithRule = Case & { rule: Rule };
+export type CaseWithDetails = Case & { rule: Rule; patient?: Patient };

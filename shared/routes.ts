@@ -39,14 +39,14 @@ export const api = {
       method: 'GET' as const,
       path: '/api/cases',
       responses: {
-        200: z.array(z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect }>()),
+        200: z.array(z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient: typeof patients.$inferSelect }>()),
       },
     },
     get: {
       method: 'GET' as const,
       path: '/api/cases/:id',
       responses: {
-        200: z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect }>(),
+        200: z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient: typeof patients.$inferSelect }>(),
         404: z.object({ message: z.string() }),
       },
     },
