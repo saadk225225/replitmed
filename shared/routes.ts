@@ -34,19 +34,36 @@ export const api = {
       },
     },
   },
+  patients: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/patients',
+      responses: {
+        200: z.array(z.custom<typeof patients.$inferSelect>()),
+      },
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/patients/:id',
+      responses: {
+        200: z.custom<typeof patients.$inferSelect>(),
+        404: z.object({ message: z.string() }),
+      },
+    },
+  },
   cases: {
     list: {
       method: 'GET' as const,
       path: '/api/cases',
       responses: {
-        200: z.array(z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient: typeof patients.$inferSelect }>()),
+        200: z.array(z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient?: typeof patients.$inferSelect }>()),
       },
     },
     get: {
       method: 'GET' as const,
       path: '/api/cases/:id',
       responses: {
-        200: z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient: typeof patients.$inferSelect }>(),
+        200: z.custom<typeof cases.$inferSelect & { rule: typeof rules.$inferSelect; patient?: typeof patients.$inferSelect }>(),
         404: z.object({ message: z.string() }),
       },
     },

@@ -10,9 +10,10 @@ export interface IStorage {
     resolved: number;
   }>;
   getRulesWithCounts(): Promise<(Rule & { count: number })[]>;
-  getPatients(): Promise<Patient[]>;
   getCases(): Promise<CaseWithRule[]>;
   getCase(id: number): Promise<CaseWithRule | undefined>;
+  getPatients(): Promise<Patient[]>;
+  getPatient(id: number): Promise<Patient | undefined>;
   createRule(rule: InsertRule): Promise<Rule>;
   createPatient(patient: InsertPatient): Promise<Patient>;
   createCase(c: InsertCase): Promise<Case>;
@@ -39,24 +40,36 @@ export class DatabaseStorage implements IStorage {
     return rulesWithCounts;
   }
 
-  async getPatients(): Promise<Patient[]> {
-    return await db.select().from(patients);
-  }
-
   async getCases(): Promise<CaseWithRule[]> {
     const result = await db.select().from(cases)
-      .innerJoin(rules, eq(cases.ruleId, rules.id))
-      .innerJoin(patients, eq(cases.patientId, patients.id));
-    return result.map(({ cases, rules, patients }) => ({ ...cases, rule: rules, patient: patients }));
+      .leftJoin(rules, eq(cases.ruleId, rules.id))
+      .leftJoin(patients, eq(cases.patientRefId, patients.id));
+    
+    return result.map(({ cases, rules, patients }) => ({ 
+      ...cases, 
+      rule: rules!, 
+      patient: patients || undefined 
+    }));
   }
 
   async getCase(id: number): Promise<CaseWithRule | undefined> {
     const result = await db.select().from(cases)
-      .innerJoin(rules, eq(cases.ruleId, rules.id))
-      .innerJoin(patients, eq(cases.patientId, patients.id))
+      .leftJoin(rules, eq(cases.ruleId, rules.id))
+      .leftJoin(patients, eq(cases.patientRefId, patients.id))
       .where(eq(cases.id, id));
+    
     if (result.length === 0) return undefined;
-    return { ...result[0].cases, rule: result[0].rules, patient: result[0].patients };
+    const { cases: c, rules: r, patients: p } = result[0];
+    return { ...c, rule: r!, patient: p || undefined };
+  }
+
+  async getPatients(): Promise<Patient[]> {
+    return await db.select().from(patients);
+  }
+
+  async getPatient(id: number): Promise<Patient | undefined> {
+    const [p] = await db.select().from(patients).where(eq(patients.id, id));
+    return p;
   }
 
   async createRule(rule: InsertRule): Promise<Rule> {
