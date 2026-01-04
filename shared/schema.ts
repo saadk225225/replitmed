@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
@@ -9,11 +9,20 @@ export const rules = pgTable("rules", {
   severity: text("severity").notNull(), // critical, high, medium, low
 });
 
+export const patients = pgTable("patients", {
+  id: serial("id").primaryKey(),
+  patientId: text("patient_id").notNull().unique(),
+  name: text("name").notNull(),
+  dob: date("dob").notNull(),
+  gender: text("gender").notNull(),
+  lastSeen: timestamp("last_seen").defaultNow(),
+});
+
 export const cases = pgTable("cases", {
   id: serial("id").primaryKey(),
   caseNumber: text("case_number").notNull(),
   patientId: text("patient_id").notNull(),
-  ruleId: integer("rule_id").notNull(), // Intentionally not using FK constraint in Drizzle definition to avoid circular dependency issues during simple setup, but logical relationship exists
+  ruleId: integer("rule_id").notNull(),
   status: text("status").notNull(), // open, escalated, in_progress, resolved
   severity: text("severity").notNull(), // critical, high, medium, low
   owner: text("owner").notNull(),
@@ -26,18 +35,32 @@ export const rulesRelations = relations(rules, ({ many }) => ({
   cases: many(cases),
 }));
 
+export const patientsRelations = relations(patients, ({ many }) => ({
+  cases: many(cases, {
+    fields: [patients.patientId],
+    references: [cases.patientId],
+  }),
+}));
+
 export const casesRelations = relations(cases, ({ one }) => ({
   rule: one(rules, {
     fields: [cases.ruleId],
     references: [rules.id],
   }),
+  patient: one(patients, {
+    fields: [cases.patientId],
+    references: [patients.patientId],
+  }),
 }));
 
 export const insertRuleSchema = createInsertSchema(rules).omit({ id: true });
+export const insertPatientSchema = createInsertSchema(patients).omit({ id: true });
 export const insertCaseSchema = createInsertSchema(cases).omit({ id: true });
 
 export type Rule = typeof rules.$inferSelect;
 export type InsertRule = z.infer<typeof insertRuleSchema>;
+export type Patient = typeof patients.$inferSelect;
+export type InsertPatient = z.infer<typeof insertPatientSchema>;
 export type Case = typeof cases.$inferSelect;
 export type InsertCase = z.infer<typeof insertCaseSchema>;
 

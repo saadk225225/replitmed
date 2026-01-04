@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertCaseSchema, cases, rules } from './schema';
+import { insertCaseSchema, cases, rules, patients } from './schema';
 
 export const api = {
   stats: {
@@ -22,6 +22,15 @@ export const api = {
       path: '/api/rules',
       responses: {
         200: z.array(z.custom<typeof rules.$inferSelect & { count: number }>()),
+      },
+    },
+  },
+  patients: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/patients',
+      responses: {
+        200: z.array(z.custom<typeof patients.$inferSelect>()),
       },
     },
   },

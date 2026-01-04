@@ -1,4 +1,4 @@
-import { cases, rules, type Case, type InsertCase, type Rule, type InsertRule, type CaseWithRule } from "@shared/schema";
+import { cases, rules, patients, type Case, type InsertCase, type Rule, type InsertRule, type CaseWithRule, type Patient, type InsertPatient } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 
@@ -10,9 +10,11 @@ export interface IStorage {
     resolved: number;
   }>;
   getRulesWithCounts(): Promise<(Rule & { count: number })[]>;
+  getPatients(): Promise<Patient[]>;
   getCases(): Promise<CaseWithRule[]>;
   getCase(id: number): Promise<CaseWithRule | undefined>;
   createRule(rule: InsertRule): Promise<Rule>;
+  createPatient(patient: InsertPatient): Promise<Patient>;
   createCase(c: InsertCase): Promise<Case>;
 }
 
@@ -23,7 +25,7 @@ export class DatabaseStorage implements IStorage {
       totalOpen: allCases.filter(c => c.status === 'open' || c.status === 'escalated').length,
       inProgress: allCases.filter(c => c.status === 'in_progress').length,
       critical: allCases.filter(c => c.severity === 'critical').length,
-      resolved: 15, // Hardcoded to match demo which has fixed resolved count
+      resolved: 15,
     };
   }
 
@@ -35,6 +37,10 @@ export class DatabaseStorage implements IStorage {
       return { ...rule, count };
     }));
     return rulesWithCounts;
+  }
+
+  async getPatients(): Promise<Patient[]> {
+    return await db.select().from(patients);
   }
 
   async getCases(): Promise<CaseWithRule[]> {
@@ -51,6 +57,11 @@ export class DatabaseStorage implements IStorage {
   async createRule(rule: InsertRule): Promise<Rule> {
     const [newRule] = await db.insert(rules).values(rule).returning();
     return newRule;
+  }
+
+  async createPatient(patient: InsertPatient): Promise<Patient> {
+    const [newPatient] = await db.insert(patients).values(patient).returning();
+    return newPatient;
   }
 
   async createCase(c: InsertCase): Promise<Case> {
