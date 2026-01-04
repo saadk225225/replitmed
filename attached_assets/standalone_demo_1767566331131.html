@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Missed Follow-Up Detection - Demo</title>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; padding: 0; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // SVG Icons as components
+        const AlertCircle = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+        );
+
+        const CheckCircle = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+        );
+
+        const Clock = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+        );
+
+        const TrendingUp = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+        );
+
+        const generateDemoData = () => {
+            const rules = [
+                { id: 1, name: "Abnormal Lab – No Follow-Up", count: 18, severity: "high" },
+                { id: 2, name: "Imaging Result – No Acknowledgment", count: 12, severity: "high" },
+                { id: 3, name: "Referral Placed – No Completion", count: 8, severity: "medium" },
+                { id: 4, name: "ED Discharge – High-Risk Test Pending", count: 5, severity: "critical" },
+            ];
+
+            const cases = [
+                {
+                    id: "CASE-0023",
+                    patientId: "PT001234",
+                    rule: "Abnormal Lab – No Follow-Up",
+                    daysOpen: 12,
+                    status: "open",
+                    severity: "high",
+                    owner: "Quality Team",
+                    department: "Cardiology",
+                    result: "Creatinine 2.8 mg/dL (ABNORMAL)",
+                    opened: "2024-12-23"
+                },
+                {
+                    id: "CASE-0022",
+                    patientId: "PT005678",
+                    rule: "Imaging Result – No Acknowledgment",
+                    daysOpen: 8,
+                    status: "open",
+                    severity: "high",
+                    owner: "Dr. Smith",
+                    department: "Emergency",
+                    result: "Chest X-ray: Abnormal findings noted",
+                    opened: "2024-12-27"
+                },
+                {
+                    id: "CASE-0021",
+                    patientId: "PT002345",
+                    rule: "Referral Placed – No Completion",
+                    daysOpen: 15,
+                    status: "escalated",
+                    severity: "medium",
+                    owner: "Care Coordination",
+                    department: "Primary Care",
+                    result: "Referral to Cardiology",
+                    opened: "2024-12-20"
+                },
+                {
+                    id: "CASE-0020",
+                    patientId: "PT008901",
+                    rule: "ED Discharge – High-Risk Test Pending",
+                    daysOpen: 3,
+                    status: "open",
+                    severity: "critical",
+                    owner: "ED Quality Team",
+                    department: "Emergency",
+                    result: "Blood culture pending post-discharge",
+                    opened: "2025-01-01"
+                },
+                {
+                    id: "CASE-0019",
+                    patientId: "PT003456",
+                    rule: "Abnormal Lab – No Follow-Up",
+                    daysOpen: 6,
+                    status: "in_progress",
+                    severity: "high",
+                    owner: "Quality Team",
+                    department: "Oncology",
+                    result: "WBC 15.2 K/uL (HIGH)",
+                    opened: "2024-12-29"
+                },
+                {
+                    id: "CASE-0018",
+                    patientId: "PT007654",
+                    rule: "Imaging Result – No Acknowledgment",
+                    daysOpen: 11,
+                    status: "escalated",
+                    severity: "high",
+                    owner: "Dr. Johnson",
+                    department: "Surgery",
+                    result: "CT Scan: Concerning mass identified",
+                    opened: "2024-12-24"
+                }
+            ];
+
+            return { rules, cases };
+        };
+
+        const Demo = () => {
+            const [view, setView] = useState('dashboard');
+            const [selectedCase, setSelectedCase] = useState(null);
+            const [data, setData] = useState({ rules: [], cases: [] });
+
+            useEffect(() => {
+                setData(generateDemoData());
+            }, []);
+
+            const stats = {
+                totalOpen: data.cases.filter(c => c.status === 'open' || c.status === 'escalated').length,
+                inProgress: data.cases.filter(c => c.status === 'in_progress').length,
+                critical: data.cases.filter(c => c.severity === 'critical').length,
+                resolved: 15
+            };
+
+            const getSeverityColor = (severity) => {
+                switch(severity) {
+                    case 'critical': return 'bg-red-100 text-red-800';
+                    case 'high': return 'bg-orange-100 text-orange-800';
+                    case 'medium': return 'bg-yellow-100 text-yellow-800';
+                    default: return 'bg-gray-100 text-gray-800';
+                }
+            };
+
+            const getStatusColor = (status) => {
+                switch(status) {
+                    case 'open': return 'bg-blue-100 text-blue-800';
+                    case 'escalated': return 'bg-red-100 text-red-800';
+                    case 'in_progress': return 'bg-yellow-100 text-yellow-800';
+                    case 'resolved': return 'bg-green-100 text-green-800';
+                    default: return 'bg-gray-100 text-gray-800';
+                }
+            };
+
+            const Dashboard = () => (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                        <h1 className="text-3xl font-bold text-gray-900 mb-2">🏥 Missed Follow-Up Detection</h1>
+                        <p className="text-gray-600">Operational reliability layer for abnormal results</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">Open Cases</p>
+                                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.totalOpen}</p>
+                                </div>
+                                <AlertCircle />
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">In Progress</p>
+                                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.inProgress}</p>
+                                </div>
+                                <Clock />
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">Resolved</p>
+                                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.resolved}</p>
+                                </div>
+                                <CheckCircle />
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">Critical</p>
+                                    <p className="text-3xl font-bold text-red-600 mt-2">{stats.critical}</p>
+                                </div>
+                                <TrendingUp />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                        <div className="p-6 border-b border-gray-200">
+                            <h2 className="text-xl font-semibold text-gray-900">Cases by Rule</h2>
+                        </div>
+                        <div className="p-6">
+                            <div className="space-y-3">
+                                {data.rules.map(rule => (
+                                    <div key={rule.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                        <div className="flex-1">
+                                            <p className="font-medium text-gray-900">{rule.name}</p>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <span className="text-2xl font-bold text-gray-900">{rule.count}</span>
+                                            <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getSeverityColor(rule.severity)}`}>
+                                                {rule.severity}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                        <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+                            <h2 className="text-xl font-semibold text-gray-900">Recent Open Cases</h2>
+                            <button 
+                                onClick={() => setView('cases')}
+                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                            >
+                                View All Cases →
+                            </button>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead className="bg-gray-50 border-b border-gray-200">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Case ID</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rule</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Patient</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Days Open</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-gray-200">
+                                    {data.cases.slice(0, 5).map(caseItem => (
+                                        <tr 
+                                            key={caseItem.id} 
+                                            onClick={() => {
+                                                setSelectedCase(caseItem);
+                                                setView('detail');
+                                            }}
+                                            className="hover:bg-gray-50 cursor-pointer transition-colors"
+                                        >
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className="text-blue-600 font-semibold">{caseItem.id}</span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className="text-sm text-gray-900">{caseItem.rule}</span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className="text-sm text-gray-900">{caseItem.patientId}</span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className="font-semibold text-gray-900">{caseItem.daysOpen} days</span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(caseItem.status)}`}>
+                                                    {caseItem.status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const CasesList = () => (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                        <button 
+                            onClick={() => setView('dashboard')}
+                            className="text-blue-600 hover:text-blue-800 mb-4 flex items-center gap-2"
+                        >
+                            ← Back to Dashboard
+                        </button>
+                        <h1 className="text-2xl font-bold text-gray-900">All Cases</h1>
+                    </div>
+
+                    <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead className="bg-gray-50 border-b-2 border-gray-200">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Case ID</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rule</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Department</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Days Open</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-gray-200">
+                                    {data.cases.map(caseItem => (
+                                        <tr 
+                                            key={caseItem.id}
+                                            onClick={() => {
+                                                setSelectedCase(caseItem);
+                                                setView('detail');
+                                            }}
+                                            className="hover:bg-gray-50 cursor-pointer"
+                                        >
+                                            <td className="px-6 py-4">
+                                                <span className="text-blue-600 font-semibold">{caseItem.id}</span>
+                                            </td>
+                                            <td className="px-6 py-4 text-sm">{caseItem.rule}</td>
+                                            <td className="px-6 py-4 text-sm">{caseItem.patientId}</td>
+                                            <td className="px-6 py-4 text-sm">{caseItem.department}</td>
+                                            <td className="px-6 py-4">
+                                                <span className="font-semibold">{caseItem.daysOpen} days</span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getSeverityColor(caseItem.severity)}`}>
+                                                    {caseItem.severity}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const CaseDetail = () => {
+                if (!selectedCase) return null;
+
+                return (
+                    <div className="space-y-6">
+                        <button 
+                            onClick={() => setView('cases')}
+                            className="text-blue-600 hover:text-blue-800 flex items-center gap-2 mb-4"
+                        >
+                            ← Back to Cases
+                        </button>
+
+                        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div className="flex items-center gap-4 mb-4">
+                                <h1 className="text-2xl font-bold text-gray-900">{selectedCase.id}</h1>
+                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getSeverityColor(selectedCase.severity)}`}>
+                                    {selectedCase.severity}
+                                </span>
+                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedCase.status)}`}>
+                                    {selectedCase.status}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded">
+                            <p className="text-sm text-yellow-800">
+                                <strong>⚠️ {selectedCase.rule}</strong><br />
+                                This case has been open for <strong>{selectedCase.daysOpen} days</strong>
+                            </p>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                            <div className="p-6 border-b">
+                                <h2 className="text-xl font-semibold">Case Information</h2>
+                            </div>
+                            <div className="p-6 grid grid-cols-2 gap-6">
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase mb-1">Rule</p>
+                                    <p className="font-medium">{selectedCase.rule}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase mb-1">Patient ID</p>
+                                    <p className="font-medium">{selectedCase.patientId}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase mb-1">Department</p>
+                                    <p className="font-medium">{selectedCase.department}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500 uppercase mb-1">Owner</p>
+                                    <p className="font-medium">{selectedCase.owner}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                            <div className="p-6 border-b">
+                                <h2 className="text-xl font-semibold">Trigger Event</h2>
+                            </div>
+                            <div className="p-6">
+                                <p className="text-xs text-gray-500 uppercase mb-1">Result/Finding</p>
+                                <p className="font-medium text-lg">{selectedCase.result}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                            <div className="p-6 border-b">
+                                <h2 className="text-xl font-semibold">Actions</h2>
+                            </div>
+                            <div className="p-6 space-y-3">
+                                <button className="w-full px-4 py-3 bg-yellow-100 text-yellow-800 rounded-lg hover:bg-yellow-200 font-medium">
+                                    Mark In Progress
+                                </button>
+                                <button className="w-full px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
+                                    Resolve Case
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50 p-8">
+                    <div className="max-w-7xl mx-auto">
+                        {view === 'dashboard' && <Dashboard />}
+                        {view === 'cases' && <CasesList />}
+                        {view === 'detail' && <CaseDetail />}
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<Demo />, document.getElementById('root'));
+    </script>
+</body>
+</html>
