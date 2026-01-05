@@ -28,6 +28,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(caseItem);
   });
 
+  app.get(api.patients.list.path, async (req, res) => {
+    const patients = await storage.getPatients();
+    res.json(patients);
+  });
+
+  app.get(api.patients.get.path, async (req, res) => {
+    const patient = await storage.getPatient(Number(req.params.id));
+    if (!patient) {
+      return res.status(404).json({ message: "Patient not found" });
+    }
+    res.json(patient);
+  });
+
   // Seed data function
   await seedDatabase();
 
@@ -37,6 +50,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 async function seedDatabase() {
   const existingRules = await storage.getRulesWithCounts();
   if (existingRules.length > 0) return;
+
+  const patientsData = [
+    { patientId: "PT001234", name: "John Doe", dateOfBirth: "1975-05-15", gender: "Male" },
+    { patientId: "PT005678", name: "Jane Smith", dateOfBirth: "1982-11-22", gender: "Female" },
+    { patientId: "PT002345", name: "Robert Johnson", dateOfBirth: "1960-03-10", gender: "Male" },
+    { patientId: "PT008901", name: "Emily Davis", dateOfBirth: "1990-07-04", gender: "Female" },
+    { patientId: "PT003456", name: "Michael Wilson", dateOfBirth: "1985-09-30", gender: "Male" },
+    { patientId: "PT007654", name: "Sarah Brown", dateOfBirth: "1970-12-12", gender: "Female" },
+  ];
+
+  const createdPatients = [];
+  for (const p of patientsData) {
+    createdPatients.push(await storage.createPatient(p));
+  }
 
   const rulesData = [
     { name: "Abnormal Lab – No Follow-Up", severity: "high" },
@@ -121,10 +148,12 @@ async function seedDatabase() {
 
   for (const c of casesData) {
     const rule = createdRules.find(r => r.name === c.ruleName);
+    const patient = createdPatients.find(p => p.patientId === c.patientId);
     if (rule) {
       await storage.createCase({
         caseNumber: c.caseNumber,
         patientId: c.patientId,
+        patientRefId: patient?.id,
         ruleId: rule.id,
         status: c.status,
         severity: c.severity,

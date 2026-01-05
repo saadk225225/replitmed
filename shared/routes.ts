@@ -33,15 +33,6 @@ export const api = {
         200: z.array(z.custom<typeof patients.$inferSelect>()),
       },
     },
-  },
-  patients: {
-    list: {
-      method: 'GET' as const,
-      path: '/api/patients',
-      responses: {
-        200: z.array(z.custom<typeof patients.$inferSelect>()),
-      },
-    },
     get: {
       method: 'GET' as const,
       path: '/api/patients/:id',
