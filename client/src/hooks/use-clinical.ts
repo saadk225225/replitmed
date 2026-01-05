@@ -59,3 +59,35 @@ export function useCase(id: number | null) {
     },
   });
 }
+
+// ============================================
+// PATIENTS HOOKS
+// ============================================
+
+export function usePatients() {
+  return useQuery({
+    queryKey: [api.patients.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.patients.list.path);
+      if (!res.ok) throw new Error("Failed to fetch patients");
+      return api.patients.list.responses[200].parse(await res.json());
+    },
+  });
+}
+
+export function usePatient(id: number | null) {
+  return useQuery({
+    queryKey: [api.patients.get.path, id],
+    enabled: !!id,
+    queryFn: async () => {
+      if (!id) throw new Error("ID required");
+      const url = buildUrl(api.patients.get.path, { id });
+      const res = await fetch(url);
+      if (!res.ok) {
+        if (res.status === 404) return null;
+        throw new Error("Failed to fetch patient details");
+      }
+      return api.patients.get.responses[200].parse(await res.json());
+    },
+  });
+}

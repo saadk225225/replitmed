@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/Sidebar";
 import Dashboard from "@/pages/Dashboard";
 import AllCases from "@/pages/AllCases";
+import Patients from "@/pages/Patients";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -13,9 +14,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/cases" component={AllCases} />
-      
-      {/* Placeholder pages for navigation items */}
-      <Route path="/patients" component={() => <div className="p-8 text-xl text-slate-400">Patient Registry (Coming Soon)</div>} />
+      <Route path="/patients" component={Patients} />
       <Route path="/analytics" component={() => <div className="p-8 text-xl text-slate-400">Advanced Analytics (Coming Soon)</div>} />
       <Route path="/settings" component={() => <div className="p-8 text-xl text-slate-400">System Settings (Coming Soon)</div>} />
       
