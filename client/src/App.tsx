@@ -8,6 +8,7 @@ import Dashboard from "@/pages/Dashboard";
 import AllCases from "@/pages/AllCases";
 import Patients from "@/pages/Patients";
 import Analytics from "@/pages/Analytics";
+import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -17,8 +18,7 @@ function Router() {
       <Route path="/cases" component={AllCases} />
       <Route path="/patients" component={Patients} />
       <Route path="/analytics" component={Analytics} />
-      <Route path="/settings" component={() => <div className="p-8 text-xl text-slate-400">System Settings (Coming Soon)</div>} />
-      
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );
